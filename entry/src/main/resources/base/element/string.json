@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Nodyssey HarmonyOS Client"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Nodyssey NodeSeek Client"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Nodyssey"
+    },
+    {
+      "name": "internet_reason",
+      "value": "用于访问 NodeSeek 社区内容、登录会话与互动接口"
+    }
+  ]
+}

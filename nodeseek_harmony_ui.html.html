@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NodeSeek 鸿蒙端全界面交互原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* ============================================================
+       1. 视觉规范与 Design Tokens (严格对齐参考图浅青灰风 + 暗黑模式)
+       ============================================================ */
+    :root {
+      --bg-studio: #DCE6E7;
+      --bg-page: #EAF1F1;
+      --bg-card: #FFFFFF;
+      --bg-elevated: #F2F7F7;
+      --border-subtle: rgba(0, 104, 116, 0.08);
+      --shadow-card: 0 4px 16px rgba(10, 74, 82, 0.05);
+
+      --brand-primary: #006874;
+      --brand-primary-hover: #00545E;
+      --brand-soft: rgba(0, 104, 116, 0.10);
+
+      --text-primary: #182431;
+      --text-secondary: #5B6B73;
+      --text-muted: #8A99A1;
+      --icon-color: #1E293B;
+
+      --glass-bg: rgba(255, 255, 255, 0.92);
+      --bezel: #1C2329;
+
+      /* 柔和粉彩调色板 */
+      --pastel-lavender-bg: #E6E4FF;
+      --pastel-lavender-text: #312E81;
+      --pastel-mist-bg: #D6E5E8;
+      --pastel-mist-text: #134E4A;
+      --pastel-cyan-bg: #BCEBFF;
+      --pastel-cyan-text: #005266;
+      --pastel-coral-bg: #FFE4E8;
+      --pastel-coral-text: #C2185B;
+      --avatar-coral: #D45B7A;
+
+      --status-ok-bg: rgba(16, 185, 129, 0.14);
+      --status-ok-text: #059669;
+      --badge-coral: #E11D48;
+    }
+
+    html.dark {
+      --bg-studio: #060A0B;
+      --bg-page: #0C1315;
+      --bg-card: #152024;
+      --bg-elevated: #1D2B30;
+      --border-subtle: rgba(45, 212, 191, 0.10);
+      --shadow-card: 0 6px 20px rgba(0, 0, 0, 0.42);
+
+      --brand-primary: #2DD4BF;
+      --brand-primary-hover: #14B8A6;
+      --brand-soft: rgba(45, 212, 191, 0.14);
+
+      --text-primary: #E8F1F2;
+      --text-secondary: #8FA6AC;
+      --text-muted: #5C7278;
+      --icon-color: #CBD5E1;
+
+      --glass-bg: rgba(21, 32, 36, 0.88);
+      --bezel: #243036;
+
+      --pastel-lavender-bg: rgba(129, 140, 248, 0.18);
+      --pastel-lavender-text: #C7D2FE;
+      --pastel-mist-bg: rgba(45, 212, 191, 0.14);
+      --pastel-mist-text: #99F6E4;
+      --pastel-cyan-bg: rgba(56, 189, 248, 0.16);
+      --pastel-cyan-text: #BAE6FD;
+      --pastel-coral-bg: rgba(244, 63, 94, 0.18);
+      --pastel-coral-text: #FDA4AF;
+      --avatar-coral: #D45B7A;
+
+      --status-ok-bg: rgba(16, 185, 129, 0.18);
+      --status-ok-text: #34D399;
+      --badge-coral: #FB7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: "HarmonyOS Sans SC", "HarmonyOS Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-studio);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 12px 20px;
+      transition: background-color 0.25s ease;
+    }
+
+    .font-mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 设备外框：支持直板手机 (390px) 与 折叠屏/平板 (860px) 平滑切换 */
+    .device-frame {
+      width: 392px;
+      max-width: 96vw;
+      height: 824px;
+      max-height: calc(100vh - 78px);
+      background-color: var(--bg-page);
+      border-radius: 44px;
+      border: 8px solid var(--bezel);
+      box-shadow: 0 28px 64px -14px rgba(10, 40, 45, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.1);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.32s ease, background-color 0.25s ease;
+    }
+
+    .device-frame.tablet-mode {
+      width: 880px;
+      border-radius: 32px;
+    }
+
+    /* 统一纯白圆角卡片 */
+    .ns-card {
+      background-color: var(--bg-card);
+      border-radius: 20px;
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.14s ease;
+    }
+
+    .ns-card-lg {
+      border-radius: 22px;
+    }
+
+    /* 毛玻璃栏 */
+    .glass-bar {
+      background-color: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    /* 网格快捷按钮 */
+    .grid-item-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 10px 4px;
+      border-radius: 14px;
+      cursor: pointer;
+      position: relative;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+    .grid-item-btn:hover { background-color: var(--bg-elevated); }
+    .grid-item-btn:active { transform: scale(0.94); }
+
+    /* 动画 */
+    @keyframes sheetUp {
+      from { transform: translateY(100%); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-anim {
+      animation: sheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    .slide-in-right {
+      animation: slideInRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 开关 */
+    .toggle-track {
+      width: 36px;
+      height: 20px;
+      border-radius: 999px;
+      padding: 2px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      transition: background-color 0.2s ease;
+    }
+    .toggle-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.22);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 终端代码块 */
+    .terminal-box {
+      background-color: #152026;
+      color: #CBE7EE;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- ============================================================
+       顶部外部预览控制栏 (一多形态切换 + 深浅色切换)
+       ============================================================ -->
+  <div class="w-full max-w-[880px] flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full" style="background: var(--brand-primary);"></span>
+      <span class="text-xs font-bold tracking-tight" style="color: var(--text-primary);">NodeSeek 鸿蒙端 · 全界面统一交互原型</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- 设备形态切换 -->
+      <div class="flex items-center p-0.5 rounded-full border" style="background: var(--bg-card); border-color: var(--border-subtle); box-shadow: var(--shadow-card);">
+        <button id="btnPhoneMode" onclick="setLayoutMode('phone')" class="px-3 py-1 rounded-full text-[11px] font-semibold transition-all" style="background: var(--brand-primary); color: #FFFFFF;">
+          直板手机 (单栏)
+        </button>
+        <button id="btnTabletMode" onclick="setLayoutMode('tablet')" class="px-3 py-1 rounded-full text-[11px] font-semibold transition-all" style="color: var(--text-secondary);">
+          折叠屏/平板 (一多双栏)
+        </button>
+      </div>
+
+      <!-- 主题切换 -->
+      <button onclick="toggleTheme()" class="px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 border transition-colors" style="background: var(--bg-card); border-color: var(--border-subtle); color: var(--text-primary); box-shadow: var(--shadow-card);">
+        <span id="outerThemeDot" class="w-2 h-2 rounded-full" style="background: #006874;"></span>
+        <span id="outerThemeText">浅色青灰风</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       鸿蒙设备外框容器
+       ============================================================ -->
+  <div id="deviceFrame" class="device-frame">
+
+    <!-- 1. 鸿蒙顶部状态栏 -->
+    <div class="h-9 px-6 flex items-center justify-between text-[11px] font-semibold shrink-0 z-30" style="color: var(--text-primary);">
+      <span class="font-mono-num">09:41</span>
+      <div class="w-3.5 h-3.5 rounded-full bg-black border border-gray-700"></div>
+      <div class="flex items-center gap-1.5 font-mono-num text-[10px]">
+        <span>5G</span>
+        <span class="px-1.5 py-0.5 rounded font-bold" style="background: var(--brand-soft); color: var(--brand-primary);">96%</span>
+      </div>
+    </div>
+
+    <!-- 2. 主体容器 (手机单栏 / 折叠屏双栏自适应) -->
+    <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+      <!-- ==================== 左栏：4-Tab 主应用区 ==================== -->
+      <div id="leftPane" class="w-full h-full flex flex-col relative min-w-0 shrink-0 transition-all" style="background: var(--bg-page);">
+
+        <!-- ================= TAB 1: 广场 (Home Feed) ================= -->
+        <div id="tab-feed" class="tab-panel flex-1 flex flex-col min-h-0">
+          <!-- 顶部栏 -->
+          <div class="px-4 pt-1 pb-2 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-[20px] font-bold tracking-tight" style="color: var(--text-primary);">NodeSeek</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleSearchBar()" class="w-8 h-8 rounded-full flex items-center justify-center transition-colors" style="background: var(--bg-card); color: var(--icon-color); box-shadow: var(--shadow-card);" title="搜索">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </button>
+                <button id="feedCheckinPill" onclick="handleCheckIn()" class="px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1 transition-all active:scale-95" style="background: var(--brand-primary); color: #FFFFFF; box-shadow: var(--shadow-card);">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M9 16l2 2 4-4"/></svg>
+                  <span id="feedCheckinText">签到</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 可折叠搜索框 -->
+            <div id="searchBarWrap" class="hidden mt-2.5">
+              <div class="flex items-center gap-2 px-3 py-2 rounded-2xl" style="background: var(--bg-card); box-shadow: var(--shadow-card);">
+                <svg class="w-4 h-4 shrink-0" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="feedSearchInput" type="text" oninput="renderFeed()" placeholder="搜索标题、作者、VPS 关键词..." class="w-full bg-transparent text-xs outline-none" style="color: var(--text-primary);" />
+                <button onclick="clearSearch()" class="text-[11px] shrink-0" style="color: var(--text-muted);">清除</button>
+              </div>
+            </div>
+
+            <!-- 横向板块筛选胶囊 -->
+            <div id="categoryStrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar mt-3 pb-1"></div>
+          </div>
+
+          <!-- 帖子滚动流 -->
+          <div id="feedScrollArea" class="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-24 space-y-2.5">
+            <!-- 置顶公告单行卡片 -->
+            <div onclick="openPostById('1001')" class="ns-card px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer active:scale-[0.99]">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0" style="background: var(--pastel-mist-bg); color: var(--pastel-mist-text);">置顶</span>
+              <span class="text-xs font-medium truncate flex-1" style="color: var(--text-primary);">交易区防骗指南与中介规则（2026 修订版）</span>
+              <svg class="w-3.5 h-3.5 shrink-0" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </div>
+
+            <!-- 动态帖子列表容器 -->
+            <div id="postListContainer" class="space-y-2.5"></div>
+          </div>
+
+          <!-- 广场右下角发帖 FAB -->
+          <button onclick="openModal('modal-compose')" class="absolute right-4 bottom-20 w-12 h-12 rounded-full flex items-center justify-center text-white shadow-lg transition-transform active:scale-90 z-20" style="background: var(--brand-primary);" title="发布新帖">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          </button>
+        </div>
+
+        <!-- ================= TAB 2: 板块 (Sections) ================= -->
+        <div id="tab-sections" class="tab-panel hidden flex-1 flex flex-col min-h-0">
+          <div class="px-4 pt-1 pb-2.5 shrink-0 flex items-center justify-between">
+            <span class="text-[20px] font-bold tracking-tight" style="color: var(--text-primary);">板块</span>
+            <span class="text-[11px] font-medium px-2.5 py-1 rounded-full" style="background: var(--bg-card); color: var(--text-secondary); box-shadow: var(--shadow-card);">点击板块直达筛选</span>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-24 space-y-3">
+            <!-- 今日社区脉搏 (3 柔和粉彩统计卡) -->
+            <div class="ns-card ns-card-lg p-3.5">
+              <div class="text-xs font-bold mb-2.5 px-0.5" style="color: var(--text-primary);">今日社区脉搏</div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="rounded-2xl p-2.5" style="background: var(--pastel-lavender-bg); color: var(--pastel-lavender-text);">
+                  <div class="text-[10.5px] opacity-80 font-medium">今日新帖</div>
+                  <div class="text-base font-bold font-mono-num mt-0.5">1,428</div>
+                </div>
+                <div class="rounded-2xl p-2.5" style="background: var(--pastel-mist-bg); color: var(--pastel-mist-text);">
+                  <div class="text-[10.5px] opacity-80 font-medium">当前在线</div>
+                  <div class="text-base font-bold font-mono-num mt-0.5">3,892</div>
+                </div>
+                <div class="rounded-2xl p-2.5" style="background: var(--pastel-cyan-bg); color: var(--pastel-cyan-text);">
+                  <div class="text-[10.5px] opacity-80 font-medium">交易活跃</div>
+                  <div class="text-base font-bold font-mono-num mt-0.5">216</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 全部板块 2 列卡片 -->
+            <div class="ns-card ns-card-lg p-3.5">
+              <div class="text-xs font-bold mb-2.5 px-0.5" style="color: var(--text-primary);">全部板块</div>
+              <div id="sectionsGrid" class="grid grid-cols-2 gap-2.5"></div>
+            </div>
+
+            <!-- 极客快捷专区 4 列图标 -->
+            <div class="ns-card ns-card-lg p-3">
+              <div class="text-xs font-bold mb-2 px-1" style="color: var(--text-primary);">极客快捷专区</div>
+              <div class="grid grid-cols-4 gap-y-1.5 gap-x-1">
+                <div onclick="showToast('打开今日 24h 实时热榜')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 2c.5 4-2 6-2 9a4 4 0 0 0 8 0c0-3-2-5-2-9-1 2-3 2-4 0z"/><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17"/></svg>
+                  <span class="text-[11px] font-medium">实时热榜</span>
+                </div>
+                <div onclick="showToast('打开技术精华合集')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  <span class="text-[11px] font-medium">精华合集</span>
+                </div>
+                <div onclick="showToast('查看官方担保中介名单')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+                  <span class="text-[11px] font-medium">官方中介</span>
+                </div>
+                <div onclick="copyText('curl -L https://gitlab.com/spiritysdx/za/-/raw/main/ecs.sh -o ecs.sh && bash ecs.sh', '已复制融合怪一键测评脚本')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--brand-primary);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                  <span class="text-[11px] font-semibold" style="color: var(--brand-primary);">融合怪脚本</span>
+                </div>
+                <div onclick="showToast('打开哪吒/Komari 探针导航')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                  <span class="text-[11px] font-medium">探针导航</span>
+                </div>
+                <div onclick="openModal('modal-imgbed')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="12 12 12 16"/><polyline points="10 14 12 12 14 14"/></svg>
+                  <span class="text-[11px] font-medium">图床工具</span>
+                </div>
+                <div onclick="openModal('modal-calc')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--brand-primary);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+                  <span class="text-[11px] font-semibold" style="color: var(--brand-primary);">剩余价值</span>
+                </div>
+                <div onclick="jumpToCategory('情报')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                  <span class="text-[11px] font-medium">黑五情报</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= TAB 3: 消息 (Messages) ================= -->
+        <div id="tab-messages" class="tab-panel hidden flex-1 flex flex-col min-h-0">
+          <div class="px-4 pt-1 pb-2.5 shrink-0">
+            <div class="flex items-center justify-between">
+              <span class="text-[20px] font-bold tracking-tight" style="color: var(--text-primary);">消息</span>
+              <button onclick="markAllRead()" class="text-xs font-medium px-2.5 py-1 rounded-full transition-colors" style="background: var(--bg-card); color: var(--brand-primary); box-shadow: var(--shadow-card);">全部已读</button>
+            </div>
+
+            <!-- 分段胶囊切换 -->
+            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl mt-3" style="background: var(--bg-card); box-shadow: var(--shadow-card);">
+              <button id="msgTab-interact" onclick="switchMsgSubTab('interact')" class="py-1.5 rounded-xl text-xs font-semibold transition-all" style="background: var(--brand-primary); color: #FFFFFF;">互动提醒</button>
+              <button id="msgTab-dm" onclick="switchMsgSubTab('dm')" class="py-1.5 rounded-xl text-xs font-semibold transition-all" style="color: var(--text-secondary);">站内私信</button>
+              <button id="msgTab-sys" onclick="switchMsgSubTab('sys')" class="py-1.5 rounded-xl text-xs font-semibold transition-all" style="color: var(--text-secondary);">系统通知</button>
+            </div>
+          </div>
+
+          <div id="msgListContainer" class="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-24 space-y-2.5"></div>
+        </div>
+
+        <!-- ================= TAB 4: 我的 (Profile - 严格还原参考图) ================= -->
+        <div id="tab-profile" class="tab-panel hidden flex-1 flex flex-col min-h-0">
+          <!-- 顶部栏：CF 状态胶囊 + 设置齿轮 -->
+          <div class="px-4 pt-1 pb-2 shrink-0 flex items-center justify-between">
+            <button onclick="openModal('modal-cookie')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-opacity active:opacity-75" style="background: var(--bg-card); color: var(--status-ok-text); box-shadow: var(--shadow-card);">
+              <span class="w-2 h-2 rounded-full bg-current"></span>
+              <span>CF 正常 · Cookie 有效</span>
+            </button>
+            <button onclick="openModal('modal-settings')" class="w-8 h-8 rounded-full flex items-center justify-center" style="color: var(--icon-color);" title="设置">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-24 space-y-3">
+            <!-- 用户身份卡片 -->
+            <div class="ns-card ns-card-lg p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div id="avatarBox" class="w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shrink-0 shadow-sm" style="background: var(--avatar-coral);">N</div>
+                  <div class="min-w-0">
+                    <div id="profileUsername" class="text-[16px] font-bold truncate" style="color: var(--text-primary);">nodyssey_dev</div>
+                    <div id="profileMeta" class="text-[11px] font-mono-num mt-0.5" style="color: var(--text-secondary);">2023年6月 注册 · UID 88423</div>
+                  </div>
+                </div>
+                <button onclick="openModal('modal-accounts')" class="px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1 shrink-0 transition-transform active:scale-95" style="background: var(--bg-page); color: var(--text-secondary);">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                  <span>切换</span>
+                </button>
+              </div>
+
+              <!-- 3 个柔和粉彩数据块 -->
+              <div class="grid grid-cols-3 gap-2 mt-4">
+                <div class="rounded-2xl p-2.5" style="background: var(--pastel-lavender-bg); color: var(--pastel-lavender-text);">
+                  <div class="text-[11px] opacity-80 font-medium">鸡腿</div>
+                  <div id="statDrumsticks" class="text-lg font-bold font-mono-num mt-0.5">344</div>
+                </div>
+                <div class="rounded-2xl p-2.5" style="background: var(--pastel-mist-bg); color: var(--pastel-mist-text);">
+                  <div class="text-[11px] opacity-80 font-medium">星辰</div>
+                  <div class="text-lg font-bold font-mono-num mt-0.5">4</div>
+                </div>
+                <div class="rounded-2xl p-2.5" style="background: var(--pastel-cyan-bg); color: var(--pastel-cyan-text);">
+                  <div class="text-[11px] opacity-80 font-medium">等级</div>
+                  <div class="text-lg font-bold font-mono-num mt-0.5">Lv 1</div>
+                </div>
+              </div>
+
+              <!-- 深青绿升级进度条 -->
+              <div class="mt-3.5">
+                <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: var(--bg-elevated);">
+                  <div id="levelProgressBar" class="h-full rounded-full transition-all duration-500" style="width: 86%; background: var(--brand-primary);"></div>
+                </div>
+                <div id="levelProgressText" class="text-[11px] font-mono-num mt-1.5" style="color: var(--text-secondary);">344 / 400 · 还差 56 升到 Lv2</div>
+              </div>
+            </div>
+
+            <!-- 深青色签到横幅 -->
+            <div onclick="handleCheckIn()" class="rounded-[18px] px-4 py-3 flex items-center justify-between cursor-pointer transition-transform active:scale-[0.985] shadow-md" style="background: linear-gradient(135deg, #006874 0%, #00525C 100%); color: #FFFFFF;">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/></svg>
+                </div>
+                <div>
+                  <div id="checkinTitle" class="text-sm font-bold leading-tight">签到</div>
+                  <div id="checkinSubtitle" class="text-[11px] text-white/80 mt-0.5">随机或固定 5 个鸡腿</div>
+                </div>
+              </div>
+              <button onclick="event.stopPropagation(); showToast('今日签到榜：你排在第 1,024 位')" class="px-3 py-1 rounded-full text-xs font-medium bg-white/15 hover:bg-white/25">签到榜</button>
+            </div>
+
+            <!-- Card 1: 个人互动 (4x2) -->
+            <div class="ns-card ns-card-lg p-3">
+              <div class="grid grid-cols-4 gap-y-1 gap-x-1">
+                <div onclick="showToast('我的主题帖：12 篇')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  <span class="text-[11px] font-medium">主题帖</span>
+                </div>
+                <div onclick="showToast('我的评论：86 条')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  <span class="text-[11px] font-medium">我的评论</span>
+                </div>
+                <div onclick="showToast('收藏夹：24 篇')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                  <span class="text-[11px] font-medium">收藏</span>
+                </div>
+                <div onclick="showToast('浏览历史：最近 35 篇')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <span class="text-[11px] font-medium">浏览历史</span>
+                </div>
+                <div onclick="showToast('我的关注：18 位')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  <span class="text-[11px] font-medium">我的关注</span>
+                </div>
+                <div onclick="showToast('我的粉丝：9 位')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  <span class="text-[11px] font-medium">我的粉丝</span>
+                </div>
+                <div onclick="showToast('草稿箱：1 篇未发布测评')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  <span class="text-[11px] font-medium">草稿箱</span>
+                </div>
+                <div onclick="switchMainTab('messages'); switchMsgSubTab('dm');" class="grid-item-btn">
+                  <span class="absolute top-1.5 right-3 w-2 h-2 rounded-full" style="background: var(--badge-coral);"></span>
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--brand-primary);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                  <span class="text-[11px] font-semibold" style="color: var(--brand-primary);">我的交易</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: 极客工具与社区 (4x3) -->
+            <div class="ns-card ns-card-lg p-3">
+              <div class="grid grid-cols-4 gap-y-1.5 gap-x-1">
+                <div onclick="openModal('modal-keywords')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--brand-primary);" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="3" x2="12" y2="6"/></svg>
+                  <span class="text-[11px] font-semibold" style="color: var(--brand-primary);">关键词蹲机</span>
+                </div>
+                <div onclick="openModal('modal-vps')" class="grid-item-btn">
+                  <span class="absolute top-1 right-2 px-1 rounded text-[8px] font-bold" style="background: var(--pastel-coral-bg); color: var(--pastel-coral-text);">1临期</span>
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--brand-primary);" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
+                  <span class="text-[11px] font-semibold" style="color: var(--brand-primary);">VPS到期</span>
+                </div>
+                <div onclick="openModal('modal-calc')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--brand-primary);" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+                  <span class="text-[10.5px] font-semibold text-center leading-tight" style="color: var(--brand-primary);">剩余价值<br>计算器</span>
+                </div>
+                <div onclick="openModal('modal-imgbed')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="12 12 12 16"/><polyline points="10 14 12 12 14 14"/></svg>
+                  <span class="text-[11px] font-medium">图床</span>
+                </div>
+
+                <div onclick="showToast('打开今日推荐阅读')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                  <span class="text-[11px] font-medium">推荐阅读</span>
+                </div>
+                <div onclick="showToast('抽奖助手：3 个进行中抽奖')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3L2 6"/><path d="M22 6l-3-3"/></svg>
+                  <span class="text-[11px] font-medium">抽奖助手</span>
+                </div>
+                <div onclick="showToast('幸运抽奖：每日免费一次')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+                  <span class="text-[11px] font-medium">幸运抽奖</span>
+                </div>
+                <div onclick="showToast('nodyssey_dev@nodeseek.com')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                  <span class="text-[10.5px] font-medium text-center leading-tight">NodeSeek<br>邮箱</span>
+                </div>
+
+                <div onclick="showToast('认证合作主机商列表')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                  <span class="text-[11px] font-medium">合作商家</span>
+                </div>
+                <div onclick="showToast('升至 Lv4 可兑换社区邀请码')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg>
+                  <span class="text-[11px] font-medium">邀请码</span>
+                </div>
+                <div onclick="openModal('modal-widget')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--brand-primary);" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                  <span class="text-[11px] font-semibold" style="color: var(--brand-primary);">桌面卡片</span>
+                </div>
+                <div onclick="showToast('NodeSeek 社区规范与帮助')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  <span class="text-[11px] font-medium">关于社区</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 3: 系统设置 (4x1) -->
+            <div class="ns-card ns-card-lg p-3">
+              <div class="grid grid-cols-4 gap-1">
+                <div onclick="openModal('modal-settings')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  <span class="text-[11px] font-medium">账号设置</span>
+                </div>
+                <div onclick="showToast('鸿蒙系统级推送已开启')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <span class="text-[11px] font-medium">通知提醒</span>
+                </div>
+                <div onclick="toggleTheme()" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.7 1.7-1.7h2c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/></svg>
+                  <span class="text-[11px] font-medium">主题外观</span>
+                </div>
+                <div onclick="showToast('NodeSeek HarmonyOS NEXT v1.3.0')" class="grid-item-btn">
+                  <svg class="w-5 h-5 mb-1.5" style="color: var(--icon-color);" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  <span class="text-[11px] font-medium">关于反馈</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= 底部 4-Tab 毛玻璃导航栏 ================= -->
+        <div class="glass-bar absolute bottom-0 inset-x-0 h-16 px-2 border-t flex items-center justify-around z-20" style="border-color: var(--border-subtle);">
+          <button id="nav-feed" onclick="switchMainTab('feed')" class="flex flex-col items-center justify-center gap-0.5 w-16 py-1 transition-colors" style="color: var(--brand-primary);">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" stroke-linejoin="round"/></svg>
+            <span class="text-[10px] font-bold">广场</span>
+          </button>
+          <button id="nav-sections" onclick="switchMainTab('sections')" class="flex flex-col items-center justify-center gap-0.5 w-16 py-1 transition-colors" style="color: var(--text-secondary);">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span class="text-[10px] font-medium">板块</span>
+          </button>
+          <button id="nav-messages" onclick="switchMainTab('messages')" class="relative flex flex-col items-center justify-center gap-0.5 w-16 py-1 transition-colors" style="color: var(--text-secondary);">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="navMsgBadge" class="absolute top-1 right-3.5 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center font-mono-num" style="background: var(--badge-coral);">3</span>
+            <span class="text-[10px] font-medium">消息</span>
+          </button>
+          <button id="nav-profile" onclick="switchMainTab('profile')" class="flex flex-col items-center justify-center gap-0.5 w-16 py-1 transition-colors" style="color: var(--text-secondary);">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
+            <span class="text-[10px] font-medium">我的</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== 右栏 / 滑出层：帖子详情页 ==================== -->
+      <div id="detailPane" class="hidden absolute inset-0 z-30 flex flex-col min-w-0" style="background: var(--bg-page);">
+        <!-- 详情页顶部毛玻璃栏 -->
+        <div class="glass-bar px-3.5 py-2.5 border-b flex items-center justify-between shrink-0" style="border-color: var(--border-subtle);">
+          <div class="flex items-center gap-2">
+            <button id="detailBackBtn" onclick="closePostDetail()" class="w-8 h-8 rounded-full flex items-center justify-center transition-colors" style="background: var(--bg-card); color: var(--icon-color);">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span id="detailCatBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold" style="background: var(--pastel-lavender-bg); color: var(--pastel-lavender-text);">测评</span>
+          </div>
+          <button id="onlyAuthorBtn" onclick="toggleOnlyAuthor()" class="px-3 py-1 rounded-full text-[11px] font-semibold transition-colors" style="background: var(--bg-card); color: var(--text-secondary); box-shadow: var(--shadow-card);">
+            只看楼主
+          </button>
+        </div>
+
+        <!-- 详情页主体滚动区 -->
+        <div id="detailScrollBody" class="flex-1 overflow-y-auto no-scrollbar px-3.5 py-3 pb-20 space-y-3"></div>
+
+        <!-- 详情页底部评论输入栏 -->
+        <div class="glass-bar px-3.5 py-2.5 border-t flex items-center gap-2 shrink-0" style="border-color: var(--border-subtle);">
+          <input id="commentInput" type="text" placeholder="写下你的评论..." onkeydown="if(event.key==='Enter') submitComment()" class="flex-1 px-3.5 py-2 rounded-full text-xs outline-none border" style="background: var(--bg-card); border-color: var(--border-subtle); color: var(--text-primary);" />
+          <button onclick="submitComment()" class="px-3.5 py-2 rounded-full text-xs font-bold text-white shrink-0 active:scale-95 transition-transform" style="background: var(--brand-primary);">发送</button>
+          <button id="detailDrumstickBtn" onclick="tossPostDrumstick()" class="px-2.5 py-2 rounded-full text-xs font-bold shrink-0 active:scale-95 transition-transform" style="background: var(--pastel-lavender-bg); color: var(--pastel-lavender-text);">🍗</button>
+        </div>
+      </div>
+
+      <!-- ==================== 私信聊天独立视图 (滑出层) ==================== -->
+      <div id="dmChatPane" class="hidden absolute inset-0 z-30 flex flex-col" style="background: var(--bg-page);">
+        <div class="glass-bar px-3.5 py-2.5 border-b flex items-center justify-between shrink-0" style="border-color: var(--border-subtle);">
+          <div class="flex items-center gap-2.5">
+            <button onclick="closeDmChat()" class="w-8 h-8 rounded-full flex items-center justify-center" style="background: var(--bg-card); color: var(--icon-color);">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div>
+              <div id="dmChatUser" class="text-sm font-bold leading-tight" style="color: var(--text-primary);">@mjj_01</div>
+              <div id="dmChatTopic" class="text-[10px]" style="color: var(--text-secondary);">关于：瓦工 The Plan v2 剩余价值出</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background: var(--pastel-mist-bg); color: var(--pastel-mist-text);">站内担保</span>
+        </div>
+
+        <div id="dmMessagesBody" class="flex-1 overflow-y-auto no-scrollbar px-3.5 py-3 space-y-2.5"></div>
+
+        <div class="glass-bar px-3.5 py-2.5 border-t flex items-center gap-2 shrink-0" style="border-color: var(--border-subtle);">
+          <input id="dmInput" type="text" placeholder="输入私信内容..." onkeydown="if(event.key==='Enter') sendDmMessage()" class="flex-1 px-3.5 py-2 rounded-full text-xs outline-none border" style="background: var(--bg-card); border-color: var(--border-subtle); color: var(--text-primary);" />
+          <button onclick="sendDmMessage()" class="px-4 py-2 rounded-full text-xs font-bold text-white shrink-0 active:scale-95" style="background: var(--brand-primary);">发送</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============================================================
+         底部抽屉弹窗合集 (Modals)
+         ============================================================ -->
+    <div id="modalBackdrop" onclick="closeAllModals()" class="hidden absolute inset-0 z-40 flex items-end justify-center p-3" style="background: rgba(12, 24, 28, 0.48); backdrop-filter: blur(4px);">
+
+      <!-- 1. 发布新帖 Modal -->
+      <div id="modal-compose" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">发布新帖</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">取消</button>
+        </div>
+        <div class="flex gap-1.5 flex-wrap" id="composeCatPills">
+          <button onclick="selectComposeCat('日常')" class="compose-cat px-3 py-1 rounded-full text-xs font-semibold" style="background: var(--brand-primary); color: #FFF;">日常</button>
+          <button onclick="selectComposeCat('技术')" class="compose-cat px-3 py-1 rounded-full text-xs font-medium" style="background: var(--bg-elevated); color: var(--text-secondary);">技术</button>
+          <button onclick="selectComposeCat('交易')" class="compose-cat px-3 py-1 rounded-full text-xs font-medium" style="background: var(--bg-elevated); color: var(--text-secondary);">交易</button>
+          <button onclick="selectComposeCat('测评')" class="compose-cat px-3 py-1 rounded-full text-xs font-medium" style="background: var(--bg-elevated); color: var(--text-secondary);">测评</button>
+          <button onclick="selectComposeCat('情报')" class="compose-cat px-3 py-1 rounded-full text-xs font-medium" style="background: var(--bg-elevated); color: var(--text-secondary);">情报</button>
+        </div>
+        <input id="composeTitle" type="text" placeholder="输入帖子标题（交易帖可加 [出] 或 [收]）" class="w-full px-3.5 py-2.5 rounded-2xl text-xs outline-none border" style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-primary);" />
+        <textarea id="composeContent" rows="4" placeholder="分享你的 VPS 测评、折腾经验或交易信息..." class="w-full px-3.5 py-2.5 rounded-2xl text-xs outline-none border resize-none" style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-primary);"></textarea>
+        <button onclick="publishNewPost()" class="w-full py-2.5 rounded-2xl text-xs font-bold text-white active:scale-[0.98] transition-transform" style="background: var(--brand-primary);">立即发布到广场</button>
+      </div>
+
+      <!-- 2. 剩余价值计算器 Modal -->
+      <div id="modal-calc" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">VPS 剩余价值计算器</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">关闭</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[10.5px] block mb-1" style="color: var(--text-secondary);">币种</label>
+            <select id="calcCurrency" oninput="runCalc()" class="w-full px-2.5 py-2 rounded-xl text-xs outline-none border" style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-primary);">
+              <option value="7.25">USD</option>
+              <option value="7.85">EUR</option>
+              <option value="1">CNY</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10.5px] block mb-1" style="color: var(--text-secondary);">周期</label>
+            <select id="calcCycle" oninput="runCalc()" class="w-full px-2.5 py-2 rounded-xl text-xs outline-none border" style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-primary);">
+              <option value="365">年付</option>
+              <option value="90">季付</option>
+              <option value="30">月付</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10.5px] block mb-1" style="color: var(--text-secondary);">续费价</label>
+            <input id="calcPrice" type="number" value="49.9" oninput="runCalc()" class="w-full px-2.5 py-2 rounded-xl text-xs font-mono-num outline-none border" style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-primary);" />
+          </div>
+        </div>
+        <div>
+          <label class="text-[10.5px] block mb-1" style="color: var(--text-secondary);">到期日期</label>
+          <input id="calcExpiry" type="date" value="2027-06-24" oninput="runCalc()" class="w-full px-3 py-2 rounded-xl text-xs font-mono-num outline-none border" style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-primary);" />
+        </div>
+        <div class="rounded-2xl p-3.5 flex items-center justify-between" style="background: var(--pastel-cyan-bg); color: var(--pastel-cyan-text);">
+          <div>
+            <div class="text-xs font-medium">剩余天数：<span id="calcDays" class="font-mono-num font-bold">182</span> 天</div>
+            <div class="text-[10px] opacity-80 mt-0.5">实时汇率折算人民币</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] opacity-80">参考剩余价值</div>
+            <div id="calcResult" class="text-xl font-bold font-mono-num">¥ 180.32</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 关键词蹲机 Modal -->
+      <div id="modal-keywords" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">交易区关键词蹲机</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">关闭</button>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-2xl" style="background: var(--bg-elevated);">
+          <span class="text-xs font-medium" style="color: var(--text-primary);">开启鸿蒙后台实时推送</span>
+          <div id="kwToggleTrack" onclick="toggleKeywordMonitor()" class="toggle-track" style="background: var(--brand-primary);">
+            <div id="kwToggleThumb" class="toggle-thumb" style="transform: translateX(16px);"></div>
+          </div>
+        </div>
+        <div id="kwTagsWrap" class="flex flex-wrap gap-2"></div>
+        <div class="flex gap-2">
+          <input id="newKwInput" type="text" placeholder="添加关键词，如：大妈、软银" class="flex-1 px-3 py-2 rounded-xl text-xs outline-none border" style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-primary);" />
+          <button onclick="addKeyword()" class="px-4 py-2 rounded-xl text-xs font-bold text-white" style="background: var(--brand-primary);">添加</button>
+        </div>
+      </div>
+
+      <!-- 4. VPS 到期提醒 Modal -->
+      <div id="modal-vps" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">我的 VPS 到期提醒 (3台)</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">关闭</button>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="p-3 rounded-2xl flex items-center justify-between" style="background: var(--bg-elevated);">
+            <div>
+              <div class="font-bold">RackNerd 圣何塞 1C1G</div>
+              <div class="text-[10px] font-mono-num mt-0.5" style="color: var(--text-muted);">$10.98/年 · 2026-12-30 到期</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num" style="background: var(--pastel-coral-bg); color: var(--pastel-coral-text);">剩 6 天</span>
+          </div>
+          <div class="p-3 rounded-2xl flex items-center justify-between" style="background: var(--bg-elevated);">
+            <div>
+              <div class="font-bold">BandwagonHOST The Plan v2</div>
+              <div class="text-[10px] font-mono-num mt-0.5" style="color: var(--text-muted);">$92.00/年 · 2027-03-18 到期</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num" style="background: var(--pastel-mist-bg); color: var(--pastel-mist-text);">剩 84 天</span>
+          </div>
+          <div class="p-3 rounded-2xl flex items-center justify-between" style="background: var(--bg-elevated);">
+            <div>
+              <div class="font-bold">日本东京 IIJ 快乐机</div>
+              <div class="text-[10px] font-mono-num mt-0.5" style="color: var(--text-muted);">¥199/年 · 2027-09-01 到期</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-num" style="background: var(--pastel-cyan-bg); color: var(--pastel-cyan-text);">剩 251 天</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. 鸿蒙 2x2 桌面万能卡片预览 Modal -->
+      <div id="modal-widget" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">鸿蒙 2×2 桌面万能卡片</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">关闭</button>
+        </div>
+        <div class="flex justify-center py-2">
+          <div class="w-40 h-40 rounded-[26px] p-3.5 flex flex-col justify-between shadow-lg" style="background: linear-gradient(145deg, #006874 0%, #004A53 100%); color: #FFFFFF;">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold">NodeSeek</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/15 font-mono-num">Lv 1</span>
+            </div>
+            <div>
+              <div class="text-[10px] text-white/75">🍗 当前鸡腿</div>
+              <div id="widgetDrumsticks" class="text-2xl font-bold font-mono-num">344</div>
+            </div>
+            <button onclick="handleCheckIn()" class="w-full py-1.5 rounded-xl text-[11px] font-bold bg-white text-[#006874] active:scale-95">桌面一键签到</button>
+          </div>
+        </div>
+        <button onclick="closeAllModals(); showToast('已发送添加到鸿蒙桌面请求')" class="w-full py-2.5 rounded-2xl text-xs font-bold text-white" style="background: var(--brand-primary);">添加到鸿蒙桌面</button>
+      </div>
+
+      <!-- 6. CF 过盾与 Cookie Modal -->
+      <div id="modal-cookie" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">Cloudflare 过盾与 Cookie 同步</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">关闭</button>
+        </div>
+        <div class="p-3 rounded-2xl space-y-1.5 text-xs" style="background: var(--bg-elevated);">
+          <div class="flex justify-between">
+            <span style="color: var(--text-secondary);">cf_clearance 凭证</span>
+            <span class="font-bold" style="color: var(--status-ok-text);">有效 (ArkWeb 已同步)</span>
+          </div>
+          <div class="flex justify-between">
+            <span style="color: var(--text-secondary);">上次过盾时间</span>
+            <span class="font-mono-num">今天 09:38</span>
+          </div>
+        </div>
+        <button onclick="closeAllModals(); showToast('已通过 ArkWeb 无感刷新 CF 凭证')" class="w-full py-2.5 rounded-2xl text-xs font-bold text-white" style="background: var(--brand-primary);">重新过盾并同步 Cookie</button>
+      </div>
+
+      <!-- 7. 多账号切换 Modal -->
+      <div id="modal-accounts" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">切换账号</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">关闭</button>
+        </div>
+        <div class="space-y-2">
+          <div onclick="switchAccount('nodyssey_dev', 'N', '#D45B7A', '2023年6月 注册 · UID 88423')" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer border" style="background: var(--bg-elevated); border-color: var(--brand-primary);">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold" style="background: #D45B7A;">N</div>
+              <div>
+                <div class="text-xs font-bold">nodyssey_dev</div>
+                <div class="text-[10px] font-mono-num" style="color: var(--text-secondary);">UID 88423 · 主号</div>
+              </div>
+            </div>
+            <span class="text-xs font-bold" style="color: var(--brand-primary);">✓</span>
+          </div>
+          <div onclick="switchAccount('mjj_backup', 'M', '#006874', '2024年11月 注册 · UID 10942')" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer border" style="background: var(--bg-elevated); border-color: var(--border-subtle);">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold" style="background: #006874;">M</div>
+              <div>
+                <div class="text-xs font-bold">mjj_backup</div>
+                <div class="text-[10px] font-mono-num" style="color: var(--text-secondary);">UID 10942 · 小号</div>
+              </div>
+            </div>
+            <span class="text-[11px]" style="color: var(--text-muted);">切换</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. 图床 Modal -->
+      <div id="modal-imgbed" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">NodeSeek 快捷图床</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">关闭</button>
+        </div>
+        <div onclick="showToast('已模拟上传并复制 Markdown 图片外链'); closeAllModals();" class="border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer" style="border-color: var(--brand-primary); background: var(--brand-soft);">
+          <div class="text-xs font-bold" style="color: var(--brand-primary);">点击选择相册图片直传</div>
+          <div class="text-[10px] mt-1" style="color: var(--text-secondary);">自动生成 Markdown 链接并写入剪贴板</div>
+        </div>
+      </div>
+
+      <!-- 9. 设置 Modal -->
+      <div id="modal-settings" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[420px] rounded-3xl p-4 space-y-3" style="background: var(--bg-card); border: 1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold" style="color: var(--text-primary);">偏好设置</h3>
+          <button onclick="closeAllModals()" class="text-xs px-2 py-1" style="color: var(--text-muted);">关闭</button>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div onclick="toggleTheme()" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer" style="background: var(--bg-elevated);">
+            <span>切换深色 / 浅色青灰主题</span>
+            <span class="font-bold" style="color: var(--brand-primary);">切换</span>
+          </div>
+          <div onclick="showToast('已清理 24.6 MB 图片与网页缓存'); closeAllModals();" class="p-3 rounded-2xl flex items-center justify-between cursor-pointer" style="background: var(--bg-elevated);">
+            <span>清理本地缓存</span>
+            <span class="font-mono-num" style="color: var(--text-muted);">24.6 MB</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 10. 融合怪终端全屏查看 Modal -->
+      <div id="modal-code-full" onclick="event.stopPropagation()" class="modal-sheet hidden sheet-anim w-full max-w-[680px] rounded-3xl p-4 space-y-3" style="background: #152026; color: #CBE7EE; border: 1px solid rgba(255,255,255,0.12);">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-mono-num font-bold text-[#2DD4BF]">bash / 融合怪全屏终端视图</span>
+          <button onclick="closeAllModals()" class="text-xs px-2.5 py-1 rounded-full bg-white/10 text-white">关闭</button>
+        </div>
+        <pre id="fullCodeContent" class="text-[11px] font-mono-num leading-relaxed overflow-x-auto p-3 rounded-2xl bg-black/30 whitespace-pre"></pre>
+      </div>
+
+    </div>
+
+    <!-- 全局 Toast -->
+    <div id="toastBox" class="hidden pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-medium shadow-xl whitespace-nowrap" style="background: #182431; color: #FFFFFF;"></div>
+
+  </div>
+
+  <!-- ============================================================
+       应用状态与完整交互逻辑
+       ============================================================ -->
+  <script>
+    const CATEGORIES = ['全部', '日常', '技术', '交易', '测评', '情报'];
+
+    const SECTIONS_DATA = [
+      { name: '日常', desc: '灌水闲聊与生活分享', count: 412, bg: 'var(--pastel-mist-bg)', color: 'var(--pastel-mist-text)' },
+      { name: '技术', desc: 'Docker、网络运维与开源', count: 289, bg: 'var(--pastel-lavender-bg)', color: 'var(--pastel-lavender-text)' },
+      { name: '交易', desc: '二手 VPS 出收与域名转让', count: 318, bg: 'var(--pastel-coral-bg)', color: 'var(--pastel-coral-text)' },
+      { name: '测评', desc: '三网路由、解锁与跑分', count: 164, bg: 'var(--pastel-cyan-bg)', color: 'var(--pastel-cyan-text)' },
+      { name: '情报', desc: '黑五闪购与主机商促销', count: 95, bg: 'var(--pastel-lavender-bg)', color: 'var(--pastel-lavender-text)' },
+      { name: '推广', desc: '商家官方活动与优惠码', count: 68, bg: 'var(--pastel-mist-bg)', color: 'var(--pastel-mist-text)' },
+      { name: '拼车', desc: '流媒体与大盘鸡合租', count: 47, bg: 'var(--pastel-cyan-bg)', color: 'var(--pastel-cyan-text)' },
+      { name: '贴图', desc: '桌面设备与探针秀', count: 35, bg: 'var(--pastel-coral-bg)', color: 'var(--pastel-coral-text)' }
+    ];
+
+    let posts = [
+      {
+        id: '1002',
+        title: '[出] 瓦工 The Plan v2 剩余价值明盘 450 带原邮',
+        category: '交易',
+        author: 'mjj_01',
+        avatarColor: '#D45B7A',
+        level: 4,
+        timeAgo: '3分钟前',
+        replies: 18,
+        views: 420,
+        content: '2027年3月到期，17个机房随便切，DC6 CN2 GIA 晚高峰稳如老狗。带原邮出，走社区官方中介或先款，有意直接站内私信。',
+        comments: [
+          { id: 'c1', floor: 2, author: 'cloud_fan', level: 3, timeAgo: '2分钟前', content: '好价帮顶，可惜刚收了一台 DC9。', drumsticks: 1 },
+          { id: 'c2', floor: 3, author: 'mjj_01', level: 4, timeAgo: '1分钟前', content: '感谢老哥帮顶！', drumsticks: 2, quoteAuthor: 'cloud_fan', quoteText: '好价帮顶，可惜刚收了一台 DC9。' }
+        ]
+      },
+      {
+        id: '1003',
+        title: '某家日本 IIJ 晚高峰三网路由实测，附融合怪跑分',
+        category: '测评',
+        author: 'net_ops',
+        avatarColor: '#006874',
+        level: 5,
+        timeAgo: '12分钟前',
+        replies: 36,
+        views: 1280,
+        summary: '实测晚高峰 21:30 联通直连延迟 52ms，Netflix / Disney+ 全解锁...',
+        content: '入手了一台东京小鸡，测了一下晚高峰表现，联通快乐机实锤，电信略有绕路但还能用。以下是融合怪关键输出：',
+        codeSnippet:
+`--------------------- 融合怪流媒体 & 路由简测 ---------------------
+IPv4 Unlock :  [✅ Netflix]  [✅ Disney+]  [✅ ChatGPT]
+上海电信    :  48.2 ms  ->  IIJ 直连 (晚高峰 2% 丢包)
+广州联通    :  52.6 ms  ->  IIJ 直连 (0% 丢包, 跑满 500M)
+成都移动    :  61.4 ms  ->  CMI -> IIJ (流畅 4K)`,
+        comments: [
+          { id: 'c3', floor: 2, author: 'user_a', level: 3, timeAgo: '8分钟前', content: '联通这延迟看着真香，请问晚高峰单线程能跑多少？', drumsticks: 3 },
+          { id: 'c4', floor: 3, author: 'net_ops', level: 5, timeAgo: '5分钟前', content: '22:00 实测单线程 220Mbps 左右，油管 4K 秒开无压力。', drumsticks: 5, quoteAuthor: 'user_a', quoteText: '联通这延迟看着真香，请问晚高峰单线程能跑多少？' }
+        ]
+      },
+      {
+        id: '1005',
+        title: '[收] 诚心收一台绿云日本软银 2222，明盘溢价可谈',
+        category: '交易',
+        author: 'tokyo_go',
+        avatarColor: '#4F46E5',
+        level: 3,
+        timeAgo: '28分钟前',
+        replies: 6,
+        views: 195,
+        content: '要求带原邮，IP 干净无墙，走中介费用我出，有出的老哥请带价私信。',
+        comments: []
+      },
+      {
+        id: '1006',
+        title: 'Docker Compose 一键部署 Komari 轻量探针教程',
+        category: '技术',
+        author: 'dev_lin',
+        avatarColor: '#0D9488',
+        level: 4,
+        timeAgo: '45分钟前',
+        replies: 24,
+        views: 870,
+        summary: '内存占用不到 30MB，自带高颜值暗黑仪表盘与 Telegram 离线告警...',
+        content: '最近把哪吒换成了更轻量的 Komari 探针，小内存 512M 机器跑起来毫无压力，分享一下我的 docker-compose.yml 配置：',
+        codeSnippet:
+`services:
+  komari:
+    image: ghcr.io/komari-monitor/komari:latest
+    restart: unless-stopped
+    ports:
+      - "25774:25774"
+    volumes:
+      - ./data:/app/data`,
+        comments: []
+      },
+      {
+        id: '1004',
+        title: '[已出] RackNerd 圣何塞 1C1G 年付 $10.98 传家宝',
+        category: '交易',
+        author: 'vps_lover',
+        avatarColor: '#64748B',
+        level: 3,
+        timeAgo: '1小时前',
+        replies: 9,
+        views: 315,
+        content: '已出给 3 楼老哥，感谢帮顶，封贴。',
+        comments: []
+      },
+      {
+        id: '1001',
+        title: '交易区防骗指南与中介规则（2026 修订版）',
+        category: '交易',
+        author: 'admin',
+        avatarColor: '#006874',
+        level: 6,
+        timeAgo: '置顶',
+        replies: 128,
+        views: 9420,
+        isPinned: true,
+        content: '1. 交易请务必核实站内私信与用户等级；\n2. 高价机器或带原邮账号强烈建议走社区官方担保中介；\n3. 任何引导跳转外部陌生链接支付的行为请立即举报。',
+        comments: []
+      }
+    ];
+
+    const DM_THREADS = [
+      {
+        id: 'dm1',
+        user: 'mjj_01',
+        avatarColor: '#D45B7A',
+        topic: '瓦工 The Plan v2 剩余价值出',
+        time: '2分钟前',
+        unread: 2,
+        messages: [
+          { from: 'other', text: '老哥，The Plan v2 还在的，带原邮 450 明盘。', time: '09:36' },
+          { from: 'me', text: '可以走官方中介吗？费用我出。', time: '09:38' },
+          { from: 'other', text: '没问题，你开好中介贴把链接发我即可。', time: '09:39' }
+        ]
+      },
+      {
+        id: 'dm2',
+        user: 'vps_lover',
+        avatarColor: '#006874',
+        topic: '原邮过户确认',
+        time: '1小时前',
+        unread: 1,
+        messages: [
+          { from: 'other', text: '原邮密码和辅助邮箱已经发你了，请尽快修改。', time: '08:20' }
+        ]
+      }
+    ];
+
+    let state = {
+      layout: 'phone', // 'phone' | 'tablet'
+      theme: 'light',  // 'light' | 'dark'
+      mainTab: 'feed', // 'feed' | 'sections' | 'messages' | 'profile'
+      category: '全部',
+      msgSubTab: 'interact',
+      selectedPostId: '1003',
+      detailOpenOnPhone: false,
+      onlyAuthor: false,
+      checkedIn: false,
+      drumsticks: 344,
+      unreadCount: 3,
+      composeCat: '日常',
+      activeDmId: null,
+      kwEnabled: true,
+      keywords: ['瓦工', 'RN', 'IIJ'],
+      toastTimer: null
+    };
+
+    /* ================= 工具函数 ================= */
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => box.classList.add('hidden'), 2200);
+    }
+
+    function copyText(text, toastMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(toastMsg || '已复制到剪贴板');
+    }
+
+    /* ================= 形态与主题切换 ================= */
+    function setLayoutMode(mode) {
+      state.layout = mode;
+      const frame = document.getElementById('deviceFrame');
+      const leftPane = document.getElementById('leftPane');
+      const detailPane = document.getElementById('detailPane');
+      const backBtn = document.getElementById('detailBackBtn');
+      const btnPhone = document.getElementById('btnPhoneMode');
+      const btnTablet = document.getElementById('btnTabletMode');
+
+      if (mode === 'tablet') {
+        frame.classList.add('tablet-mode');
+        leftPane.style.width = '380px';
+        leftPane.style.borderRight = '1px solid var(--border-subtle)';
+        detailPane.classList.remove('hidden', 'absolute', 'inset-0', 'slide-in-right');
+        detailPane.classList.add('relative', 'flex-1');
+        backBtn.classList.add('hidden');
+
+        btnTablet.style.background = 'var(--brand-primary)';
+        btnTablet.style.color = '#FFFFFF';
+        btnPhone.style.background = 'transparent';
+        btnPhone.style.color = 'var(--text-secondary)';
+        renderPostDetail();
+      } else {
+        frame.classList.remove('tablet-mode');
+        leftPane.style.width = '100%';
+        leftPane.style.borderRight = 'none';
+        detailPane.classList.remove('relative', 'flex-1');
+        detailPane.classList.add('absolute', 'inset-0');
+        backBtn.classList.remove('hidden');
+        if (!state.detailOpenOnPhone) detailPane.classList.add('hidden');
+
+        btnPhone.style.background = 'var(--brand-primary)';
+        btnPhone.style.color = '#FFFFFF';
+        btnTablet.style.background = 'transparent';
+        btnTablet.style.color = 'var(--text-secondary)';
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const txt = document.getElementById('outerThemeText');
+      const dot = document.getElementById('outerThemeDot');
+      if (state.theme === 'light') {
+        state.theme = 'dark';
+        html.classList.remove('light');
+        html.classList.add('dark');
+        txt.textContent = '深色模式';
+        dot.style.background = '#2DD4BF';
+      } else {
+        state.theme = 'light';
+        html.classList.remove('dark');
+        html.classList.add('light');
+        txt.textContent = '浅色青灰风';
+        dot.style.background = '#006874';
+      }
+    }
+
+    /* ================= 4-Tab 导航 ================= */
+    function switchMainTab(tab) {
+      state.mainTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      ['feed', 'sections', 'messages', 'profile'].forEach(t => {
+        const btn = document.getElementById(`nav-${t}`);
+        const span = btn.querySelector('span:last-child');
+        if (t === tab) {
+          btn.style.color = 'var(--brand-primary)';
+          span.classList.add('font-bold');
+          span.classList.remove('font-medium');
+        } else {
+          btn.style.color = 'var(--text-secondary)';
+          span.classList.remove('font-bold');
+          span.classList.add('font-medium');
+        }
+      });
+
+      if (tab === 'messages') renderMessages();
+    }
+
+    /* ================= TAB 1: 广场渲染 ================= */
+    function toggleSearchBar() {
+      const wrap = document.getElementById('searchBarWrap');
+      wrap.classList.toggle('hidden');
+      if (!wrap.classList.contains('hidden')) {
+        document.getElementById('feedSearchInput').focus();
+      }
+    }
+
+    function clearSearch() {
+      document.getElementById('feedSearchInput').value = '';
+      renderFeed();
+    }
+
+    function renderCategoryStrip() {
+      const el = document.getElementById('categoryStrip');
+      el.innerHTML = CATEGORIES.map(cat => {
+        const active = state.category === cat;
+        return `<button onclick="selectCategory('${cat}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all" style="${active ? 'background: var(--brand-primary); color: #FFFFFF;' : 'background: var(--bg-card); color: var(--text-secondary); box-shadow: var(--shadow-card);'}">${cat}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      state.category = cat;
+      renderCategoryStrip();
+      renderFeed();
+    }
+
+    function jumpToCategory(cat) {
+      state.category = cat;
+      switchMainTab('feed');
+      renderCategoryStrip();
+      renderFeed();
+      showToast(`已筛选「${cat}」板块`);
+    }
+
+    function getPostBadge(post) {
+      if (/已出|已收|封车/.test(post.title)) {
+        return { label: '已结', bg: 'var(--bg-elevated)', color: 'var(--text-muted)', closed: true };
+      }
+      if (post.category === '交易' && post.title.includes('出')) {
+        return { label: '出', bg: 'var(--pastel-coral-bg)', color: 'var(--pastel-coral-text)', closed: false };
+      }
+      if (post.category === '交易' && post.title.includes('收')) {
+        return { label: '收', bg: 'var(--pastel-cyan-bg)', color: 'var(--pastel-cyan-text)', closed: false };
+      }
+      if (post.category === '测评') {
+        return { label: '测评', bg: 'var(--pastel-lavender-bg)', color: 'var(--pastel-lavender-text)', closed: false };
+      }
+      return { label: post.category, bg: 'var(--pastel-mist-bg)', color: 'var(--pastel-mist-text)', closed: false };
+    }
+
+    function renderFeed() {
+      const q = (document.getElementById('feedSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = posts.filter(p => {
+        if (p.isPinned) return false;
+        const catOk = state.category === '全部' || p.category === state.category;
+        const qOk = !q || p.title.toLowerCase().includes(q) || p.author.toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+
+      const container = document.getElementById('postListContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="ns-card p-8 text-center text-xs" style="color: var(--text-muted);">暂无匹配的帖子</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(post => {
+        const badge = getPostBadge(post);
+        const cleanTitle = post.title.replace(/^\[(出|收|已出|已收)\]\s*/, '');
+        const activeRing = (state.layout === 'tablet' && state.selectedPostId === post.id) ? 'border-color: var(--brand-primary);' : '';
+
+        return `
+          <div onclick="openPostById('${post.id}')" class="ns-card p-3.5 cursor-pointer active:scale-[0.99] transition-all" style="${badge.closed ? 'opacity: 0.65;' : ''} ${activeRing}">
+            <div class="flex items-start gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[10.5px] font-bold shrink-0 mt-0.5" style="background: ${badge.bg}; color: ${badge.color};">${badge.label}</span>
+              <h3 class="text-[14.5px] font-semibold leading-snug flex-1 ${badge.closed ? 'line-through' : ''}" style="color: ${badge.closed ? 'var(--text-muted)' : 'var(--text-primary)'};">${cleanTitle}</h3>
+            </div>
+            ${post.summary && !badge.closed ? `<p class="text-xs mt-1.5 line-clamp-2 leading-relaxed" style="color: var(--text-secondary);">${post.summary}</p>` : ''}
+            <div class="flex items-center justify-between mt-3 pt-2 border-t" style="border-color: var(--border-subtle);">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold text-white shrink-0" style="background: ${post.avatarColor};">${post.author.slice(0,1).toUpperCase()}</div>
+                <span class="text-[11px] font-medium truncate" style="color: var(--text-secondary);">@${post.author}</span>
+                <span class="px-1.5 py-0.2 rounded text-[9.5px] font-mono-num font-bold" style="background: var(--pastel-cyan-bg); color: var(--pastel-cyan-text);">Lv.${post.level}</span>
+              </div>
+              <div class="flex items-center gap-2.5 text-[10.5px] font-mono-num shrink-0" style="color: var(--text-muted);">
+                <span>${post.timeAgo}</span>
+                <span>💬 ${post.replies}</span>
+                <span>👁 ${post.views}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ================= TAB 2: 板块渲染 ================= */
+    function renderSections() {
+      const grid = document.getElementById('sectionsGrid');
+      grid.innerHTML = SECTIONS_DATA.map(s => `
+        <div onclick="jumpToCategory('${s.name}')" class="rounded-2xl p-3 cursor-pointer transition-transform active:scale-95" style="background: ${s.bg}; color: ${s.color};">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold">${s.name}</span>
+            <span class="text-[10px] font-mono-num font-bold opacity-80">+${s.count}</span>
+          </div>
+          <div class="text-[10.5px] opacity-80 mt-1 line-clamp-1">${s.desc}</div>
+        </div>
+      `).join('');
+    }
+
+    /* ================= TAB 3: 消息与私信 ================= */
+    function switchMsgSubTab(sub) {
+      state.msgSubTab = sub;
+      ['interact', 'dm', 'sys'].forEach(k => {
+        const btn = document.getElementById(`msgTab-${k}`);
+        if (k === sub) {
+          btn.style.background = 'var(--brand-primary)';
+          btn.style.color = '#FFFFFF';
+        } else {
+          btn.style.background = 'transparent';
+          btn.style.color = 'var(--text-secondary)';
+        }
+      });
+      renderMessages();
+    }
+
+    function markAllRead() {
+      state.unreadCount = 0;
+      DM_THREADS.forEach(d => d.unread = 0);
+      document.getElementById('navMsgBadge').classList.add('hidden');
+      renderMessages();
+      showToast('全部消息已标为已读');
+    }
+
+    function renderMessages() {
+      const container = document.getElementById('msgListContainer');
+      if (state.msgSubTab === 'interact') {
+        container.innerHTML = `
+          <div onclick="openPostById('1003')" class="ns-card p-3.5 cursor-pointer space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-xl flex items-center justify-center text-xs font-bold text-white" style="background: #006874;">N</div>
+                <span class="text-xs font-bold">@net_ops</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded" style="background: var(--pastel-lavender-bg); color: var(--pastel-lavender-text);">回复了你</span>
+              </div>
+              <span class="text-[10px] font-mono-num" style="color: var(--text-muted);">5分钟前</span>
+            </div>
+            <p class="text-xs leading-relaxed">22:00 实测单线程 220Mbps 左右，油管 4K 秒开无压力。</p>
+            <div class="px-2.5 py-1.5 rounded-xl text-[11px]" style="background: var(--bg-page); border-left: 3px solid var(--brand-primary); color: var(--text-secondary);">
+              你的评论：联通这延迟看着真香，请问晚高峰单线程能跑多少？
+            </div>
+          </div>
+          <div onclick="openPostById('1002')" class="ns-card p-3.5 cursor-pointer space-y-1.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-xl flex items-center justify-center text-xs font-bold text-white" style="background: #D45B7A;">M</div>
+                <span class="text-xs font-bold">@mjj_01</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded" style="background: var(--pastel-cyan-bg); color: var(--pastel-cyan-text);">投喂 🍗 +1</span>
+              </div>
+              <span class="text-[10px] font-mono-num" style="color: var(--text-muted);">22分钟前</span>
+            </div>
+            <p class="text-xs" style="color: var(--text-secondary);">赞赏了你在《瓦工 The Plan v2 剩余价值明盘 450》中的回复。</p>
+          </div>
+        `;
+      } else if (state.msgSubTab === 'dm') {
+        container.innerHTML = DM_THREADS.map(d => `
+          <div onclick="openDmChat('${d.id}')" class="ns-card p-3.5 cursor-pointer flex items-center gap-3 active:scale-[0.99]">
+            <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-sm font-bold text-white shrink-0" style="background: ${d.avatarColor};">${d.user.slice(0,1).toUpperCase()}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">@${d.user}</span>
+                <span class="text-[10px] font-mono-num" style="color: var(--text-muted);">${d.time}</span>
+              </div>
+              <div class="text-[11px] truncate mt-0.5" style="color: var(--text-secondary);">${d.messages[d.messages.length - 1].text}</div>
+            </div>
+            ${d.unread > 0 ? `<span class="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center font-mono-num" style="background: var(--badge-coral);">${d.unread}</span>` : ''}
+          </div>
+        `).join('');
+      } else {
+        container.innerHTML = `
+          <div class="ns-card p-3.5 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold" style="color: var(--brand-primary);">系统通知 · 等级进度提醒</span>
+              <span class="text-[10px] font-mono-num" style="color: var(--text-muted);">今天 08:00</span>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">你当前拥有 ${state.drumsticks} 个鸡腿，距离升级到 Lv 2 仅差 ${Math.max(0, 400 - state.drumsticks)} 个鸡腿，记得每日签到哦！</p>
+          </div>
+        `;
+      }
+    }
+
+    function openDmChat(id) {
+      state.activeDmId = id;
+      const thread = DM_THREADS.find(t => t.id === id);
+      if (!thread) return;
+      thread.unread = 0;
+      document.getElementById('dmChatUser').textContent = '@' + thread.user;
+      document.getElementById('dmChatTopic').textContent = '关于：' + thread.topic;
+      renderDmMessages();
+      const pane = document.getElementById('dmChatPane');
+      pane.classList.remove('hidden');
+      pane.classList.add('slide-in-right');
+      renderMessages();
+    }
+
+    function closeDmChat() {
+      document.getElementById('dmChatPane').classList.add('hidden');
+    }
+
+    function renderDmMessages() {
+      const thread = DM_THREADS.find(t => t.id === state.activeDmId);
+      if (!thread) return;
+      const body = document.getElementById('dmMessagesBody');
+      body.innerHTML = thread.messages.map(m => {
+        const isMe = m.from === 'me';
+        return `
+          <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[78%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed shadow-sm" style="${isMe ? 'background: var(--brand-primary); color: #FFFFFF; border-bottom-right-radius: 4px;' : 'background: var(--bg-card); color: var(--text-primary); border-bottom-left-radius: 4px;'}">
+              <div>${m.text}</div>
+              <div class="text-[9px] font-mono-num mt-1 opacity-70 text-right">${m.time}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      body.scrollTop = body.scrollHeight;
+    }
+
+    function sendDmMessage() {
+      const input = document.getElementById('dmInput');
+      const text = input.value.trim();
+      if (!text) return;
+      const thread = DM_THREADS.find(t => t.id === state.activeDmId);
+      if (!thread) return;
+      thread.messages.push({ from: 'me', text, time: '刚刚' });
+      input.value = '';
+      renderDmMessages();
+    }
+
+    /* ================= 帖子详情页 ================= */
+    function openPostById(id) {
+      state.selectedPostId = id;
+      state.onlyAuthor = false;
+      renderPostDetail();
+      if (state.layout === 'phone') {
+        state.detailOpenOnPhone = true;
+        const pane = document.getElementById('detailPane');
+        pane.classList.remove('hidden');
+        pane.classList.add('slide-in-right');
+      } else {
+        renderFeed();
+      }
+    }
+
+    function closePostDetail() {
+      state.detailOpenOnPhone = false;
+      document.getElementById('detailPane').classList.add('hidden');
+    }
+
+    function toggleOnlyAuthor() {
+      state.onlyAuthor = !state.onlyAuthor;
+      renderPostDetail();
+    }
+
+    function renderPostDetail() {
+      const post = posts.find(p => p.id === state.selectedPostId) || posts[0];
+      const badge = getPostBadge(post);
+      const catEl = document.getElementById('detailCatBadge');
+      catEl.textContent = badge.label;
+      catEl.style.background = badge.bg;
+      catEl.style.color = badge.color;
+
+      const onlyBtn = document.getElementById('onlyAuthorBtn');
+      onlyBtn.textContent = state.onlyAuthor ? '已看楼主' : '只看楼主';
+      onlyBtn.style.background = state.onlyAuthor ? 'var(--brand-primary)' : 'var(--bg-card)';
+      onlyBtn.style.color = state.onlyAuthor ? '#FFFFFF' : 'var(--text-secondary)';
+
+      const visibleComments = (post.comments || []).filter(c => !state.onlyAuthor || c.author === post.author);
+
+      const body = document.getElementById('detailScrollBody');
+      body.innerHTML = `
+        <!-- 主帖纯白卡片 -->
+        <div class="ns-card p-4 space-y-3">
+          <h1 class="text-[17px] font-bold leading-snug" style="color: var(--text-primary);">${post.title}</h1>
+          <div class="flex items-center gap-2.5 pb-3 border-b" style="border-color: var(--border-subtle);">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold text-white shrink-0" style="background: ${post.avatarColor};">${post.author.slice(0,1).toUpperCase()}</div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">@${post.author}</span>
+                <span class="px-1.5 py-0.2 rounded text-[10px] font-mono-num font-bold" style="background: var(--pastel-cyan-bg); color: var(--pastel-cyan-text);">Lv.${post.level}</span>
+              </div>
+              <div class="text-[10.5px] font-mono-num mt-0.5" style="color: var(--text-muted);">${post.timeAgo} · ${post.views} 阅读</div>
+            </div>
+          </div>
+
+          <p class="text-[13.5px] leading-relaxed whitespace-pre-line" style="color: var(--text-primary);">${post.content}</p>
+
+          ${post.codeSnippet ? `
+            <div class="terminal-box mt-2">
+              <div class="px-3 py-2 flex items-center justify-between border-b border-white/10 text-[11px] font-mono-num">
+                <span class="text-[#2DD4BF]">bash / 融合怪输出</span>
+                <div class="flex items-center gap-2">
+                  <button onclick="openFullCode()" class="px-2 py-0.5 rounded bg-white/10 text-white hover:bg-white/20">全屏</button>
+                  <button onclick="copyCurrentCode()" class="px-2 py-0.5 rounded bg-[#006874] text-white">复制</button>
+                </div>
+              </div>
+              <pre class="p-3 text-[11px] font-mono-num leading-relaxed overflow-x-auto whitespace-pre">${post.codeSnippet}</pre>
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- 评论区标题 -->
+        <div class="flex items-center justify-between px-1 pt-1">
+          <span class="text-xs font-bold" style="color: var(--text-primary);">全部评论 (${visibleComments.length})</span>
+          <span class="text-[11px]" style="color: var(--text-muted);">按楼层排序</span>
+        </div>
+
+        <!-- 评论卡片列表 -->
+        <div class="space-y-2.5">
+          ${visibleComments.length === 0 ? `<div class="ns-card p-6 text-center text-xs" style="color: var(--text-muted);">暂无评论，来抢个沙发吧</div>` : visibleComments.map(c => `
+            <div class="ns-card p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-bold" style="color: ${c.author === post.author ? 'var(--brand-primary)' : 'var(--text-primary)'};">@${c.author}</span>
+                  ${c.author === post.author ? `<span class="px-1.5 py-0.2 rounded text-[9.5px] font-bold" style="background: var(--pastel-mist-bg); color: var(--pastel-mist-text);">楼主</span>` : ''}
+                </div>
+                <span class="text-[11px] font-mono-num" style="color: var(--text-muted);">#${c.floor}</span>
+              </div>
+              ${c.quoteText ? `
+                <div class="px-2.5 py-1.5 rounded-xl text-[11px]" style="background: var(--bg-page); border-left: 3px solid var(--brand-primary); color: var(--text-secondary);">
+                  @${c.quoteAuthor}：${c.quoteText}
+                </div>
+              ` : ''}
+              <p class="text-xs leading-relaxed" style="color: var(--text-primary);">${c.content}</p>
+              <div class="flex items-center justify-between text-[10.5px]" style="color: var(--text-muted);">
+                <span>${c.timeAgo}</span>
+                <div class="flex items-center gap-3">
+                  <button onclick="showToast('已给 #${c.floor} 投喂 1 个鸡腿')" class="font-mono-num font-semibold" style="color: var(--brand-primary);">🍗 ${c.drumsticks}</button>
+                  <button onclick="document.getElementById('commentInput').focus()" style="color: var(--text-secondary);">回复</button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openFullCode() {
+      const post = posts.find(p => p.id === state.selectedPostId);
+      if (!post || !post.codeSnippet) return;
+      document.getElementById('fullCodeContent').textContent = post.codeSnippet;
+      openModal('modal-code-full');
+    }
+
+    function copyCurrentCode() {
+      const post = posts.find(p => p.id === state.selectedPostId);
+      if (post && post.codeSnippet) copyText(post.codeSnippet, '已复制融合怪输出内容');
+    }
+
+    function submitComment() {
+      const input = document.getElementById('commentInput');
+      const text = input.value.trim();
+      if (!text) return;
+      const post = posts.find(p => p.id === state.selectedPostId);
+      if (!post) return;
+      if (!post.comments) post.comments = [];
+      post.comments.push({
+        id: 'c_' + Date.now(),
+        floor: post.comments.length + 2,
+        author: document.getElementById('profileUsername').textContent,
+        level: 1,
+        timeAgo: '刚刚',
+        content: text,
+        drumsticks: 0
+      });
+      post.replies += 1;
+      input.value = '';
+      renderPostDetail();
+      renderFeed();
+      showToast('评论发表成功');
+    }
+
+    function tossPostDrumstick() {
+      const btn = document.getElementById('detailDrumstickBtn');
+      btn.textContent = '🍗 +1';
+      showToast('已向楼主投喂 1 个鸡腿');
+    }
+
+    /* ================= 签到与个人中心联动 ================= */
+    function handleCheckIn() {
+      if (state.checkedIn) {
+        showToast('今日已签到，连续签到 12 天');
+        return;
+      }
+      state.checkedIn = true;
+      state.drumsticks += 5;
+
+      document.getElementById('statDrumsticks').textContent = state.drumsticks;
+      document.getElementById('widgetDrumsticks').textContent = state.drumsticks;
+      const remain = Math.max(0, 400 - state.drumsticks);
+      const pct = Math.min(100, (state.drumsticks / 400) * 100);
+      document.getElementById('levelProgressBar').style.width = pct + '%';
+      document.getElementById('levelProgressText').textContent = `${state.drumsticks} / 400 · 还差 ${remain} 升到 Lv2`;
+
+      document.getElementById('checkinTitle').textContent = '已签到 · 今日 +5 鸡腿';
+      document.getElementById('checkinSubtitle').textContent = '连续签到 12 天，明天继续保持';
+
+      const pill = document.getElementById('feedCheckinPill');
+      pill.style.background = 'var(--pastel-mist-bg)';
+      pill.style.color = 'var(--pastel-mist-text)';
+      document.getElementById('feedCheckinText').textContent = '已签';
+
+      showToast('签到成功！随机获得 +5 鸡腿');
+    }
+
+    /* ================= 发帖 Modal ================= */
+    function selectComposeCat(cat) {
+      state.composeCat = cat;
+      document.querySelectorAll('.compose-cat').forEach(btn => {
+        if (btn.textContent === cat) {
+          btn.style.background = 'var(--brand-primary)';
+          btn.style.color = '#FFFFFF';
+        } else {
+          btn.style.background = 'var(--bg-elevated)';
+          btn.style.color = 'var(--text-secondary)';
+        }
+      });
+    }
+
+    function publishNewPost() {
+      const title = document.getElementById('composeTitle').value.trim();
+      const content = document.getElementById('composeContent').value.trim();
+      if (!title) { showToast('请先输入帖子标题'); return; }
+      const newPost = {
+        id: 'p_' + Date.now(),
+        title,
+        category: state.composeCat,
+        author: document.getElementById('profileUsername').textContent,
+        avatarColor: '#D45B7A',
+        level: 1,
+        timeAgo: '刚刚',
+        replies: 0,
+        views: 1,
+        summary: content.slice(0, 48),
+        content: content || title,
+        comments: []
+      };
+      posts.unshift(newPost);
+      document.getElementById('composeTitle').value = '';
+      document.getElementById('composeContent').value = '';
+      closeAllModals();
+      state.category = '全部';
+      renderCategoryStrip();
+      renderFeed();
+      showToast('新帖已发布到广场');
+    }
+
+    /* ================= 极客工具逻辑 ================= */
+    function runCalc() {
+      const rate = parseFloat(document.getElementById('calcCurrency').value) || 7.25;
+      const cycle = parseFloat(document.getElementById('calcCycle').value) || 365;
+      const price = parseFloat(document.getElementById('calcPrice').value) || 0;
+      const exp = new Date(document.getElementById('calcExpiry').value + 'T00:00:00');
+      const now = new Date('2026-12-24T00:00:00');
+      const diffDays = Math.max(0, Math.round((exp - now) / (1000 * 60 * 60 * 24)));
+      const val = (price * rate * (diffDays / cycle)).toFixed(2);
+      document.getElementById('calcDays').textContent = diffDays;
+      document.getElementById('calcResult').textContent = `¥ ${val}`;
+    }
+
+    function renderKeywords() {
+      document.getElementById('kwTagsWrap').innerHTML = state.keywords.map((k, idx) => `
+        <span onclick="removeKeyword(${idx})" class="px-3 py-1 rounded-full text-xs font-semibold cursor-pointer" style="background: var(--pastel-cyan-bg); color: var(--pastel-cyan-text);">${k} ×</span>
+      `).join('');
+    }
+
+    function addKeyword() {
+      const input = document.getElementById('newKwInput');
+      const val = input.value.trim();
+      if (!val) return;
+      state.keywords.push(val);
+      input.value = '';
+      renderKeywords();
+      showToast(`已添加蹲机词「${val}」`);
+    }
+
+    function removeKeyword(idx) {
+      state.keywords.splice(idx, 1);
+      renderKeywords();
+    }
+
+    function toggleKeywordMonitor() {
+      state.kwEnabled = !state.kwEnabled;
+      document.getElementById('kwToggleTrack').style.background = state.kwEnabled ? 'var(--brand-primary)' : 'var(--text-muted)';
+      document.getElementById('kwToggleThumb').style.transform = state.kwEnabled ? 'translateX(16px)' : 'translateX(0)';
+      showToast(state.kwEnabled ? '已开启关键词蹲机推送' : '已暂停关键词蹲机');
+    }
+
+    function switchAccount(name, letter, color, meta) {
+      document.getElementById('profileUsername').textContent = name;
+      const av = document.getElementById('avatarBox');
+      av.textContent = letter;
+      av.style.background = color;
+      document.getElementById('profileMeta').textContent = meta;
+      closeAllModals();
+      showToast(`已切换账号：${name}`);
+    }
+
+    function openModal(id) {
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+      document.querySelectorAll('.modal-sheet').forEach(el => el.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      if (id === 'modal-calc') runCalc();
+      if (id === 'modal-keywords') renderKeywords();
+    }
+
+    function closeAllModals() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    /* ================= 初始化 ================= */
+    window.onload = function () {
+      renderCategoryStrip();
+      renderFeed();
+      renderSections();
+      renderPostDetail();
+    };
+  </script>
+</body>
+</html>

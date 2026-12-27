@@ -1,0 +1,6 @@
+{
+  "name": "libnodyssey_net.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "Nodyssey HarmonyOS native Rust DoH + ECH + SmartRoute transport"
+}

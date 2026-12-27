@@ -1,0 +1,8 @@
+[
+{
+  "directory": "D:/harmony/NodysseyHarmony/entry/.cxx/default/default/debug/arm64-v8a",
+  "command": "D:\\harmony\\DevEcoStudio\\sdk\\default\\openharmony\\native\\llvm\\bin\\clang++.exe --target=aarch64-linux-ohos --gcc-toolchain=D:/harmony/DevEcoStudio/sdk/default/openharmony/native/llvm --sysroot=D:/harmony/DevEcoStudio/sdk/default/openharmony/native/sysroot -Dnodyssey_net_EXPORTS -ID:/harmony/DevEcoStudio/sdk/default/hms/native/sysroot/usr/include -ID:/harmony/NodysseyHarmony/entry/src/main/cpp -ID:/harmony/NodysseyHarmony/entry/src/main/cpp/include -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -fno-addrsig -Wa,--noexecstack -Wformat -Werror=format-security  -std=c++17 -D__MUSL__ -O0 -g -fno-limit-debug-info  -fPIC -o CMakeFiles\\nodyssey_net.dir\\nodyssey_napi.cpp.o -c D:\\harmony\\NodysseyHarmony\\entry\\src\\main\\cpp\\nodyssey_napi.cpp",
+  "file": "D:\\harmony\\NodysseyHarmony\\entry\\src\\main\\cpp\\nodyssey_napi.cpp",
+  "output": "CMakeFiles\\nodyssey_net.dir\\nodyssey_napi.cpp.o"
+}
+]

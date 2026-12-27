@@ -1,0 +1,13 @@
+.hvigor/
+.idea/
+oh_modules/
+entry/oh_modules/
+entry/build/
+build/
+dist/
+native/ohos-network/target/
+local.properties
+build-profile.local.json5
+*.hap
+*.app
+*.log
